@@ -120,12 +120,14 @@ function Dashboard({ onLogout, user }) {
   }, [isStudent]);
 
   const today = new Date();
+  today.setHours(0, 0, 0, 0);
   const booksOnLoan = new Set(
     data.loans
       .filter((loan) => {
         if (!loan.return_date) return true;
         const rd = new Date(loan.return_date);
-        return rd > today; // still on loan if return date is in the future
+        rd.setHours(0, 0, 0, 0);
+        return rd >= today; // still on loan if return date is today or later
       })
       .map((loan) => loan.book_id),
   );
@@ -419,7 +421,11 @@ function DataTable({
                         item.borrow_date,
                         item.return_date || "—",
                         (() => {
-                          const isReturned = item.return_date ? new Date(item.return_date) <= today : false;
+                          const isReturned = item.return_date ? (() => {
+                            const rd = new Date(item.return_date);
+                            rd.setHours(0, 0, 0, 0);
+                            return rd < today;
+                          })() : false;
                           return (
                             <Badge key="s" tone={isReturned ? "green" : "amber"}>
                               {isReturned ? "Returned" : "Active"}
