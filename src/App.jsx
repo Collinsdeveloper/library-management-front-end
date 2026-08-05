@@ -119,8 +119,15 @@ function Dashboard({ onLogout, user }) {
       .finally(() => setLoading(false));
   }, [isStudent]);
 
+  const today = new Date();
   const booksOnLoan = new Set(
-    data.loans.filter((loan) => !loan.return_date).map((loan) => loan.book_id),
+    data.loans
+      .filter((loan) => {
+        if (!loan.return_date) return true;
+        const rd = new Date(loan.return_date);
+        return rd > today; // still on loan if return date is in the future
+      })
+      .map((loan) => loan.book_id),
   );
   const filtered = useMemo(() => {
     const value = query.toLowerCase().trim();
@@ -232,11 +239,13 @@ function Dashboard({ onLogout, user }) {
             value={pagination.books.total}
             note="books in catalog"
           />
-          <Stat
-            label="On loan"
-            value={booksOnLoan.size}
-            note="currently borrowed"
-          />
+          {(section === "books" || section === "loans") && (
+            <Stat
+              label="On loan"
+              value={booksOnLoan.size}
+              note="currently borrowed"
+            />
+          )}
           {!isStudent && <Stat
             label="Members"
             value={pagination.members.total}
@@ -341,6 +350,7 @@ function DataTable({
   onEdit,
   onDelete,
 }) {
+  const today = new Date();
   const labels = {
     books: ["Title", "Author", "Category", "Published", "Status"],
     categories: ["Name", "Description", "Books"],
@@ -408,12 +418,14 @@ function DataTable({
                         member(item.user_id)?.name || currentUser?.name || currentUser?.email || `Member #${item.user_id}`,
                         item.borrow_date,
                         item.return_date || "—",
-                        <Badge
-                          key="s"
-                          tone={item.return_date ? "green" : "amber"}
-                        >
-                          {item.return_date ? "Returned" : "Active"}
-                        </Badge>,
+                        (() => {
+                          const isReturned = item.return_date ? new Date(item.return_date) <= today : false;
+                          return (
+                            <Badge key="s" tone={isReturned ? "green" : "amber"}>
+                              {isReturned ? "Returned" : "Active"}
+                            </Badge>
+                          );
+                        })(),
                       ];
             return (
               <tr
