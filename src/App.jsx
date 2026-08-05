@@ -148,7 +148,9 @@ function Dashboard({ onLogout, user }) {
       setNotice(
         `${titles[section].slice(0, -1)} ${item ? "updated" : "added"} successfully.`,
       );
-      await load();
+      const nextPages = { ...pages, [section]: 1 };
+      setPages(nextPages);
+      await load(nextPages);
     } catch (err) {
       setError(err.message);
     }
@@ -482,6 +484,7 @@ function ItemForm({ section, item, data, currentUser, isStudent, onClose, onSave
     borrow_date: item?.borrow_date || new Date().toISOString().slice(0, 10),
     role: item?.role || "student",
     status: item?.status || "active",
+    user_id: isStudent ? currentUser?.user_id : item?.user_id,
   }));
   const submit = (event) => {
     event.preventDefault();
