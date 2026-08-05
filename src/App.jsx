@@ -28,6 +28,7 @@ const endpoints = {
   },
 };
 
+
 const titles = {
   books: "Books",
   categories: "Categories",
@@ -60,20 +61,23 @@ const initialPagination = Object.fromEntries(
   Object.keys(initialPages).map((key) => [key, { page: 1, pages: 1, total: 0, has_next: false, has_prev: false }]),
 );
 
-async function loadCollections(pages) {
+async function loadCollections(pages, isStudent = false) {
   const results = await Promise.all(
-    Object.entries(endpoints).map(async ([key, value]) => {
+    Object.entries(endpoints)
+      .filter(([key]) => !isStudent || key !== "members")
+      .map(async ([key, value]) => {
       const response = await request(`${value.list}?page=${pages[key]}&per_page=10`);
       return [key, response];
-    }),
+      }),
   );
   return {
-    data: Object.fromEntries(results.map(([key, response]) => [key, response.items])),
-    pagination: Object.fromEntries(results.map(([key, response]) => [key, response.pagination])),
+    data: { members: [], ...Object.fromEntries(results.map(([key, response]) => [key, response.items])) },
+    pagination: { ...initialPagination, ...Object.fromEntries(results.map(([key, response]) => [key, response.pagination])) },
   };
 }
 
 function Dashboard({ onLogout, user }) {
+  const isStudent = String(user?.role || "").toLowerCase() === "student";
   const [section, setSection] = useState("books");
   const [data, setData] = useState({
     books: [],
@@ -93,7 +97,7 @@ function Dashboard({ onLogout, user }) {
     setLoading(true);
     setError("");
     try {
-      const response = await loadCollections(nextPages);
+      const response = await loadCollections(nextPages, isStudent);
       setData(response.data);
       setPagination(response.pagination);
     } catch (err) {
@@ -104,7 +108,7 @@ function Dashboard({ onLogout, user }) {
   };
 
   useEffect(() => {
-    loadCollections(initialPages)
+    loadCollections(initialPages, isStudent)
       .then((results) => {
         setData(results.data);
         setPagination(results.pagination);
@@ -113,7 +117,7 @@ function Dashboard({ onLogout, user }) {
         setError(`Could not reach the library API. ${err.message}`),
       )
       .finally(() => setLoading(false));
-  }, []);
+  }, [isStudent]);
 
   const booksOnLoan = new Set(
     data.loans.filter((loan) => !loan.return_date).map((loan) => loan.book_id),
@@ -178,7 +182,7 @@ function Dashboard({ onLogout, user }) {
         </div>
         <p className="eyebrow">LIBRARY MANAGEMENT</p>
         <nav>
-          {Object.keys(titles).map((key) => (
+          {Object.keys(titles).filter((key) => !isStudent || key !== "members").map((key) => (
             <button
               key={key}
               className={section === key ? "nav-item active" : "nav-item"}
@@ -209,14 +213,16 @@ function Dashboard({ onLogout, user }) {
             <p className="eyebrow">LIBRARY / {titles[section].toUpperCase()}</p>
             <h1>{titles[section]}</h1>
             <p className="subtitle">
-              {section === "books"
+              {isStudent && section === "loans"
+                ? "View your borrowing history."
+                : section === "books"
                 ? "A calm place to manage your collection."
                 : `Manage library ${titles[section].toLowerCase()} in one place.`}
             </p>
           </div>
-          <button className="primary" onClick={() => setModal({})}>
+          {!isStudent && <button className="primary" onClick={() => setModal({})}>
             + Add {titles[section].slice(0, -1)}
-          </button>
+          </button>}
         </header>
         <div className="stats">
           <Stat
@@ -229,11 +235,11 @@ function Dashboard({ onLogout, user }) {
             value={booksOnLoan.size}
             note="currently borrowed"
           />
-          <Stat
+          {!isStudent && <Stat
             label="Members"
             value={pagination.members.total}
             note="registered readers"
-          />
+          />}
           <Stat
             label="Categories"
             value={pagination.categories.total}
@@ -279,6 +285,8 @@ function Dashboard({ onLogout, user }) {
               members={data.members}
               categories={data.categories}
               booksOnLoan={booksOnLoan}
+              readOnly={isStudent}
+              currentUser={user}
               onEdit={setModal}
               onDelete={remove}
             />
@@ -324,6 +332,8 @@ function DataTable({
   members,
   categories,
   booksOnLoan,
+  readOnly,
+  currentUser,
   onEdit,
   onDelete,
 }) {
@@ -343,7 +353,7 @@ function DataTable({
             {labels[section].map((label) => (
               <th key={label}>{label}</th>
             ))}
-            <th />
+            {!readOnly && <th />}
           </tr>
         </thead>
         <tbody>
@@ -391,7 +401,7 @@ function DataTable({
                         <strong>
                           {book(item.book_id)?.title || `Book #${item.book_id}`}
                         </strong>,
-                        member(item.user_id)?.name || `Member #${item.user_id}`,
+                        member(item.user_id)?.name || currentUser?.name || currentUser?.email || `Member #${item.user_id}`,
                         item.borrow_date,
                         item.return_date || "—",
                         <Badge
@@ -413,10 +423,10 @@ function DataTable({
                 {cells.map((cell, index) => (
                   <td key={index}>{cell}</td>
                 ))}
-                <td className="actions">
+                {!readOnly && <td className="actions">
                   <button onClick={() => onEdit(item)}>Edit</button>
                   <button onClick={() => onDelete(item)}>Delete</button>
-                </td>
+                </td>}
               </tr>
             );
           })}
