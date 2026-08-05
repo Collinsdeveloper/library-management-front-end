@@ -220,8 +220,8 @@ function Dashboard({ onLogout, user }) {
                 : `Manage library ${titles[section].toLowerCase()} in one place.`}
             </p>
           </div>
-          {!isStudent && <button className="primary" onClick={() => setModal({})}>
-            + Add {titles[section].slice(0, -1)}
+          {(!isStudent || section === "loans") && <button className="primary" onClick={() => setModal({})}>
+            {section === "loans" && isStudent ? "+ Request book" : `+ Add ${titles[section].slice(0, -1)}`}
           </button>}
         </header>
         <div className="stats">
@@ -285,7 +285,7 @@ function Dashboard({ onLogout, user }) {
               members={data.members}
               categories={data.categories}
               booksOnLoan={booksOnLoan}
-              readOnly={isStudent}
+              showActions={!isStudent}
               currentUser={user}
               onEdit={setModal}
               onDelete={remove}
@@ -307,6 +307,8 @@ function Dashboard({ onLogout, user }) {
           section={section}
           item={Object.keys(modal).length ? modal : null}
           data={data}
+          currentUser={user}
+          isStudent={isStudent}
           onClose={() => setModal(null)}
           onSave={save}
         />
@@ -332,7 +334,7 @@ function DataTable({
   members,
   categories,
   booksOnLoan,
-  readOnly,
+  showActions,
   currentUser,
   onEdit,
   onDelete,
@@ -353,7 +355,7 @@ function DataTable({
             {labels[section].map((label) => (
               <th key={label}>{label}</th>
             ))}
-            {!readOnly && <th />}
+            {showActions && <th />}
           </tr>
         </thead>
         <tbody>
@@ -423,7 +425,7 @@ function DataTable({
                 {cells.map((cell, index) => (
                   <td key={index}>{cell}</td>
                 ))}
-                {!readOnly && <td className="actions">
+                {showActions && <td className="actions">
                   <button onClick={() => onEdit(item)}>Edit</button>
                   <button onClick={() => onDelete(item)}>Delete</button>
                 </td>}
@@ -442,7 +444,7 @@ function Badge({ tone, children }) {
   return <span className={`badge ${tone}`}>{children}</span>;
 }
 
-function ItemForm({ section, item, data, onClose, onSave }) {
+function ItemForm({ section, item, data, currentUser, isStudent, onClose, onSave }) {
   const fields =
     section === "books"
       ? [
@@ -490,7 +492,7 @@ function ItemForm({ section, item, data, onClose, onSave }) {
     }
     if (section === "loans") {
       payload.book_id = Number(payload.book_id);
-      payload.user_id = Number(payload.user_id);
+      payload.user_id = isStudent ? currentUser.user_id : Number(payload.user_id);
       if (!payload.return_date) payload.return_date = null;
     }
     if (section === "members" && item) delete payload.password_hash;
@@ -560,20 +562,29 @@ function ItemForm({ section, item, data, onClose, onSave }) {
                   ))}
                 </select>
               ) : type === "memberselect" ? (
-                <select
-                  required
-                  value={values[name] ?? ""}
-                  onChange={(e) =>
-                    setValues({ ...values, [name]: e.target.value })
-                  }
-                >
-                  <option value="">Select a member</option>
-                  {data.members.map((entry) => (
-                    <option key={entry.user_id} value={entry.user_id}>
-                      {entry.name || entry.email}
-                    </option>
-                  ))}
-                </select>
+                isStudent ? (
+                  <>
+                    <div className="readonly-value">
+                      {currentUser?.name || currentUser?.email || "Current student"}
+                    </div>
+                    <input type="hidden" name="user_id" value={currentUser?.user_id || ""} />
+                  </>
+                ) : (
+                  <select
+                    required
+                    value={values[name] ?? ""}
+                    onChange={(e) =>
+                      setValues({ ...values, [name]: e.target.value })
+                    }
+                  >
+                    <option value="">Select a member</option>
+                    {data.members.map((entry) => (
+                      <option key={entry.user_id} value={entry.user_id}>
+                        {entry.name || entry.email}
+                      </option>
+                    ))}
+                  </select>
+                )
               ) : name === "category_id" ? (
                 <select
                   required
