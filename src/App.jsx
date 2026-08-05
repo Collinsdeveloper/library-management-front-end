@@ -144,7 +144,7 @@ function Dashboard({ onLogout, user }) {
   const save = async (values, item) => {
     const config = endpoints[section];
     const id =
-      item?.book_id ?? item?.category_id ?? item?.user_id ?? item?.record_id;
+      item?.record_id ?? item?.book_id ?? item?.category_id ?? item?.user_id
     try {
       await request(item ? `${config.edit}/${id}` : config.create, {
         method: item ? "PUT" : "POST",
@@ -164,7 +164,7 @@ function Dashboard({ onLogout, user }) {
   };
   const remove = async (item) => {
     const id =
-      item.book_id ?? item.category_id ?? item.user_id ?? item.record_id;
+      item?.record_id ?? item.book_id ?? item.category_id ?? item.user_id;
     if (!window.confirm("Delete this item? This cannot be undone.")) return;
     try {
       await request(`${endpoints[section].remove}/${id}`, { method: "DELETE" });
@@ -430,10 +430,10 @@ function DataTable({
             return (
               <tr
                 key={
+                  item.record_id ??
                   item.book_id ??
                   item.category_id ??
-                  item.user_id ??
-                  item.record_id
+                  item.user_id
                 }
               >
                 {cells.map((cell, index) => (
